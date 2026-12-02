@@ -14,7 +14,7 @@ export type CheckoutSessionProvider = z.infer<
 
 /**
  * The session as a `checkout_session_*` webhook carries it: the REST session
- * without `url` and `iframeUrl`, plus the webhook-only fields.
+ * without `url`, `iframeUrl` and `appearance`, plus the webhook-only fields.
  */
 export type CheckoutSessionWebhookPayload = CheckoutSessionBase & {
   /** Where UnoPago created the session. */

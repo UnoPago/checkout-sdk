@@ -57,6 +57,11 @@ export const checkoutSessionFixture: CheckoutSession = {
   url: "https://checkout.unopago.com/pay/6Xo1token",
   iframeUrl:
     "https://checkout.unopago.com/embed/pay/6Xo1token?payload=eyJ2IjoxfQ&sig=abc",
+  appearance: {
+    colorPrimary: "#0a7d4f",
+    showMerchantName: false,
+    showTotal: false,
+  },
 };
 
 export const checkoutSessionWebhookPayloadFixture: CheckoutSessionWebhookPayload =

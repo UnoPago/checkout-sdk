@@ -87,6 +87,41 @@ export type CheckoutSessionSplit = {
 };
 
 /**
+ * A session's own look in the checkout. Each field left out keeps what your
+ * account set in its "Tema" settings.
+ */
+export type CheckoutAppearance = {
+  /** Light or dark surfaces. */
+  mode?: "light" | "dark";
+  /** The primary colour, `#RRGGBB`. */
+  colorPrimary?: string;
+  /**
+   * How much the surfaces around the colour are tinted, an integer from 0 to
+   * 100. With `lightness`, the console's presets are Neutro (0/98), Suave
+   * (30/97) and Intenso (60/95).
+   */
+  saturation?: number;
+  /** How light the surfaces are, an integer from 0 to 100. See `saturation`. */
+  lightness?: number;
+  /** The corners, from `square` to `rounded`. */
+  borderStyle?: "square" | "soft" | "medium" | "rounded";
+  /** Shows "Pagando a" and your name in the embedded checkout; `true` unless your account turned it off. */
+  showMerchantName?: boolean;
+  /** Shows the total in the embedded checkout's header; `true` unless your account turned it off. The pay button always shows the amount. */
+  showTotal?: boolean;
+};
+
+export const checkoutAppearanceSchema = z.object({
+  mode: z.enum(["light", "dark"]).optional(),
+  colorPrimary: z.string().optional(),
+  saturation: z.number().optional(),
+  lightness: z.number().optional(),
+  borderStyle: z.enum(["square", "soft", "medium", "rounded"]).optional(),
+  showMerchantName: z.boolean().optional(),
+  showTotal: z.boolean().optional(),
+}) satisfies z.ZodType<CheckoutAppearance>;
+
+/**
  * The session fields both the REST endpoints and the `checkout_session_*`
  * webhook payloads carry. Dates are ISO 8601 strings on the wire; amounts are
  * decimal numbers in the currency's main unit (`25.5` is 25.50).
@@ -244,11 +279,15 @@ export type CheckoutSession = CheckoutSessionBase & {
    * allowlist. The URL is signed: don't change it.
    */
   iframeUrl: string | null;
+  /** The `appearance` the session was created with; `null` without one. */
+  appearance: CheckoutAppearance | null;
 };
 
 export const checkoutSessionSchema = checkoutSessionBaseSchema.extend({
   url: z.url(),
   iframeUrl: z.url().nullable(),
+  // An API from before `appearance` existed does not send it: read as none.
+  appearance: checkoutAppearanceSchema.nullable().default(null),
 }) satisfies z.ZodType<CheckoutSession>;
 
 /** One line a `create` call sends. The server prices it; the total is never an input. */
@@ -284,8 +323,8 @@ export type CheckoutSessionCreateInput = {
   /**
    * Your id for this session. Sending the same `externalId` again returns the
    * existing session instead of creating another; with different items
-   * (`taxes` included), `automaticTax`, currency, iframe origins or `splits`
-   * it is refused with `409 CONFLICT`.
+   * (`taxes` included), `automaticTax`, currency, iframe origins, `appearance`
+   * or `splits` it is refused with `409 CONFLICT`.
    */
   externalId?: string;
   /**
@@ -328,6 +367,11 @@ export type CheckoutSessionCreateInput = {
    * the response carries a signed `iframeUrl`.
    */
   iframeAllowedOrigins?: string[];
+  /**
+   * The session's own look in the checkout, over your account's. Unknown keys
+   * are refused with a 400. Part of the idempotent `externalId` check.
+   */
+  appearance?: CheckoutAppearance;
   /**
    * The parts of the order you owe to vendors, each an `amount` in `currency`
    * for a `vendor` id. Up to 10, each vendor once. UnoPago pays every vendor

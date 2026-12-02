@@ -143,6 +143,38 @@ The signed `iframeUrl` lives only in the helper's closure and in the iframe's
 needs the signed payload there — so keep session TTLs short and don't log the
 URL. `success` is a UI signal, never proof of payment.
 
+## Appearance
+
+The checkout paints with your account's "Tema" settings. Send `appearance` to
+change them for one session; each field left out keeps your account's:
+
+```ts
+const session = await checkout.checkoutSessions.create({
+  currency: "USD",
+  items: [{ description: "Tuition", quantity: 1, amount: 25 }],
+  iframeAllowedOrigins: ["https://shop.example.com"],
+  appearance: {
+    mode: "dark",
+    colorPrimary: "#0a7d4f",
+    saturation: 30, // 0–100
+    lightness: 97, // 0–100
+    borderStyle: "rounded", // "square" | "soft" | "medium" | "rounded"
+    showMerchantName: false, // the embedded checkout only
+    showTotal: false, // the embedded checkout only
+  },
+});
+```
+
+`saturation` and `lightness` set how much the surfaces around `colorPrimary`
+are tinted. The console's presets are a good start: Neutro (`0`/`98`), Suave
+(`30`/`97`) and Intenso (`60`/`95`).
+`showMerchantName` and `showTotal` show "Pagando a" with your name and the
+total in the embedded checkout's header, and are `true` unless your account's
+settings turned them off. With `showTotal: false` the pay button still shows the
+amount; the hosted page always shows both. Unknown keys are refused with a
+`400`, and the session returns what it was created with as `appearance`
+(`null` without one).
+
 ## Webhook verification
 
 ```ts

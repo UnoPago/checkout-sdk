@@ -6,12 +6,14 @@ export {
 } from "./client";
 export { CheckoutApiError, type CheckoutApiIssue } from "./errors";
 export {
+  checkoutAppearanceSchema,
   checkoutCurrencySchema,
   checkoutItemTaxSchema,
   checkoutSessionItemSchema,
   checkoutSessionListSchema,
   checkoutSessionSchema,
   checkoutSessionStatusSchema,
+  type CheckoutAppearance,
   type CheckoutCurrency,
   type CheckoutItemTax,
   type CheckoutSession,
