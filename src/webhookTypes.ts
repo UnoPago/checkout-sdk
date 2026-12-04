@@ -20,8 +20,10 @@ export type CheckoutSessionWebhookPayload = CheckoutSessionBase & {
   /** Where UnoPago created the session. */
   provider: CheckoutSessionProvider;
   /**
-   * The session's invoice, issued by its first payment: set on a paid session,
-   * and on one paid in part. `null` while nothing was paid.
+   * The session's order, written as a `DRAFT` when the session is created
+   * (`invoice_created` announces it) and issued to the payer by its first
+   * payment. `null` only for a session created before drafts, until its first
+   * payment.
    */
   invoiceId: string | null;
   /**
@@ -106,7 +108,11 @@ export type CheckoutSessionPartiallyPaidEvent = z.infer<
   typeof checkoutSessionPartiallyPaidEventSchema
 >;
 
-/** An `OPEN` session passed `expiresAt`, or a late bank rejection expired it. */
+/**
+ * An `OPEN` session passed `expiresAt`, or a late bank rejection expired it.
+ * A payment the buyer started before can still be confirmed afterwards: the
+ * session then sends `checkout_session_paid` or `_partially_paid`.
+ */
 export const checkoutSessionExpiredEventSchema = z.object({
   id: z.string(),
   eventType: z.literal("checkout_session_expired"),

@@ -16,6 +16,7 @@ export {
   type CheckoutAppearance,
   type CheckoutCurrency,
   type CheckoutItemTax,
+  type CheckoutItemTaxInput,
   type CheckoutSession,
   type CheckoutSessionCreateInput,
   type CheckoutSessionItem,

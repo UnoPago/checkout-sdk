@@ -35,22 +35,42 @@ export type JsonValue =
   | { [key: string]: JsonValue };
 
 /**
- * The IVA the merchant computed for a whole line, sent only by a session with
- * `automaticTax.enabled: false`. `amount` is what is charged; `rate` labels it
- * and groups it, and is not checked against the amount.
- *
- * `rate` has at most 4 decimal places, `amount` at most 2; the server refuses
- * anything finer with a 400.
+ * A line's IVA as a session answers it, when `automaticTax.enabled` is
+ * `false`. `amount` is the line's share of the order's IVA at `rate`: the IVA
+ * is kept per rate, and shared back over the lines at that rate, a leftover
+ * cent going to the line whose share was cut the most. The shares of a rate
+ * always add up to its entry in `ivaBreakdown`.
  */
 export const checkoutItemTaxSchema = z.object({
   type: z.literal("IVA"),
-  /** The rate, `0 < rate < 1`, at most 4 decimal places. */
-  rate: z.number().gt(0).lt(1).multipleOf(0.0001),
-  /** The amount, at most 2 decimal places. */
-  amount: z.number().min(0).max(1_000_000_000).multipleOf(0.01),
+  /** The rate: `0.16`, `0.08`. A whole percent on new sessions. */
+  rate: z.number(),
+  /** The line's share of the IVA at `rate`. */
+  amount: z.number(),
 });
 
 export type CheckoutItemTax = z.infer<typeof checkoutItemTaxSchema>;
+
+/**
+ * The IVA you send for a whole line, for a session with
+ * `automaticTax.enabled: false`. Send `amount` on every taxed line or on none;
+ * a session that mixes them is refused with a 400.
+ */
+export type CheckoutItemTaxInput = {
+  type: "IVA";
+  /**
+   * The rate: `0.08`, `0.16` or `0.31`. Any other, like `0.12` or `0.075`,
+   * is refused with a 400.
+   */
+  rate: number;
+  /**
+   * The line's IVA, at most 2 decimal places, within `0.02` of `rate` ×
+   * `amount` × `quantity`; further off is refused with a 400. Sent: the
+   * session charges the sum of your amounts per rate, to the cent. Left out:
+   * UnoPago computes the IVA per rate, `rate` × the rate's base, rounded once.
+   */
+  amount?: number;
+};
 
 /** One line as the session froze it. */
 export const checkoutSessionItemSchema = z.object({
@@ -63,8 +83,9 @@ export const checkoutSessionItemSchema = z.object({
   /** Whether the line is exempt from IVA. */
   exento: z.boolean(),
   /**
-   * The IVA you sent for the line, as you sent it, when
-   * `automaticTax.enabled` is `false`. Always empty when UnoPago computes it.
+   * The line's IVA when `automaticTax.enabled` is `false`: the rate you sent,
+   * and the line's share of the IVA at that rate (see `CheckoutItemTax`).
+   * Always empty when UnoPago computes it.
    */
   taxes: z.array(checkoutItemTaxSchema),
 });
@@ -140,13 +161,13 @@ export type CheckoutSessionBase = {
    */
   automaticTax: { enabled: boolean };
   /**
-   * What is sold. A product line carries its product's price and `exento`, and
-   * follows them while the session is `OPEN`: the checkout page re-prices it
-   * when it loads. Without `automaticTax`, a line without `taxes` is
+   * What is sold. A product line carries its product's price and `exento` as
+   * they were when the session was created: a later change to the product
+   * never reaches it. Without `automaticTax`, a line without `taxes` is
    * `exento: true`.
    */
   items: CheckoutSessionItem[];
-  /** The items' net total, before IVA. */
+  /** The items' net total, before discounts and IVA. */
   subtotal: number;
   /**
    * The general IVA rate (`0.16`) when the session carries IVA: a product
@@ -159,7 +180,8 @@ export type CheckoutSessionBase = {
   ivaRate: number | null;
   /**
    * The IVA the buyer pays: `ivaRate` on the non-`exento` items, or without
-   * `automaticTax`, the sum of your lines' `taxes[].amount`, never recomputed.
+   * `automaticTax`, per rate, the sum of the `taxes[].amount` you sent, or
+   * `rate` × the rate's base when you sent none.
    */
   ivaAmount: number;
   /**
@@ -167,7 +189,10 @@ export type CheckoutSessionBase = {
    * Empty when no IVA applies.
    */
   ivaBreakdown: { rate: number; rateBase: number; amount: number }[];
-  /** What the buyer pays, in `currency`: `subtotal + ivaAmount`. */
+  /**
+   * What the buyer pays, in `currency`: `subtotal + ivaAmount`, less any
+   * discount you add to the order after a first payment.
+   */
   amount: number;
   /** The session's currency. */
   currency: CheckoutCurrency;
@@ -312,19 +337,22 @@ export type CheckoutSessionItemInput = {
    */
   exento?: boolean;
   /**
-   * The IVA you computed for the line, for a session with
-   * `automaticTax.enabled: false`. At most one entry.
+   * The IVA for the line, for a session with `automaticTax.enabled: false`.
+   * At most one entry; a line without it is exempt.
    */
-  taxes?: CheckoutItemTax[];
+  taxes?: CheckoutItemTaxInput[];
 };
 
 /** The body of `checkoutSessions.create`. */
 export type CheckoutSessionCreateInput = {
   /**
    * Your id for this session. Sending the same `externalId` again returns the
-   * existing session instead of creating another; with different items
-   * (`taxes` included), `automaticTax`, currency, iframe origins, `appearance`
-   * or `splits` it is refused with `409 CONFLICT`.
+   * existing session instead of creating another; with different items (a
+   * line's IVA `rate` included, and the IVA per rate), `automaticTax`,
+   * currency, iframe origins, `appearance` or `splits` it is refused with
+   * `409 CONFLICT`. How the IVA of a rate is split over its lines is not
+   * compared. Once a payment has issued the session's order, its items and
+   * IVA are no longer compared, since staff may have edited the order.
    */
   externalId?: string;
   /**
