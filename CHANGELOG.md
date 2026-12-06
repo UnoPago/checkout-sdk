@@ -1,5 +1,19 @@
 # @unopago/checkout-sdk
 
+## 1.1.0
+
+### Minor Changes
+
+- Add `appearance` to checkout sessions: set one session's colour, surface saturation and lightness, corners, light or dark mode, and whether the embedded checkout shows your name and the total, over your account's settings. Sessions return it as `appearance`.
+- With `automaticTax.enabled: false`, `taxes[].rate` must be `0.08`, `0.16` or `0.31` and a sent `taxes[].amount` within 0.02 of rate × the line's base, or the request gets a 400 that names the line, the amount sent and the one expected: a product split in two lines, one carrying the IVA of every unit and the other sent without `taxes`, is refused. `taxes[].amount` is now optional (request type `CheckoutItemTaxInput`), and the response's `items[].taxes[].amount` is the line's share of its rate's IVA. An expired session can now become paid: a bank payment the buyer started before it expired is applied to its order, and the session sends `checkout_session_paid` or `checkout_session_partially_paid` after `checkout_session_expired`. A product line keeps the price, `exento` and IVA rate it had when the session was created: the checkout page no longer re-prices it. `amount`, `amountPaid` and `amountRemaining` are read from the session's order, so a discount added to it after a first payment lowers `amount`. A webhook's `invoiceId` is set from the session's creation: it is the session's order, a `DRAFT` until its first payment, announced by `invoice_created` (usually with `customer: null`; read `status`) when the session is created, a store's once per checkout attempt; the first payment sends `invoice_updated` instead of `invoice_created`. `invoice_updated` carries `customerId` only: read the customer with `GET /v1/customers/{id}`. A draft whose session expires or is canceled gets no later event.
+- Add `applicationFees` and `totalApplicationFees` to `settlement_*` webhook events: the fees a platform's connected accounts' sales owed it, in the payout that pays them.
+- Add `applicationFeeAmount` to `checkoutSessions.create` and `applicationFee` to checkout sessions and their webhooks: a platform's fee on its connected account's session. `create` throws when the API ignored the fee.
+- Add an `account` option to every `checkoutSessions` call (`create`, `get`, `list`, `cancel`): a platform passes one of its connected accounts' ids and the call acts on that account, sent as the `UnoPago-Account` header.
+
+### Patch Changes
+
+- Docs: `totalSplits` on a connected account's payout includes its platform's fee, and the README's webhook example names `applicationFees`.
+
 ## 1.0.1
 
 ### Patch Changes
