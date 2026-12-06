@@ -31,6 +31,16 @@ export type CheckoutClientOptions = {
   fetch?: CheckoutFetch;
 };
 
+/** What every `checkoutSessions` call also takes. */
+export type CheckoutRequestOptions = {
+  /**
+   * The id of one of your connected accounts: the call acts on that account,
+   * as if with its own key (the `UnoPago-Account` header). Omit it to act on
+   * your own account.
+   */
+  account?: string;
+};
+
 type CheckoutClientConfig = {
   apiKey: string;
   baseUrl: string;
@@ -41,6 +51,7 @@ type RequestOptions = {
   method: "GET" | "POST";
   path: string;
   body?: unknown;
+  account: string | undefined;
 };
 
 /** Throws for a base URL that would send the API key in clear. */
@@ -96,9 +107,17 @@ class CheckoutSessionsResource {
    * Creates a session, or returns the existing one when `externalId` was sent
    * before.
    */
-  async create(input: CheckoutSessionCreateInput): Promise<CheckoutSession> {
+  async create(
+    input: CheckoutSessionCreateInput,
+    options: CheckoutRequestOptions = {},
+  ): Promise<CheckoutSession> {
     const session = await this.request(
-      { method: "POST", path: "/v1/checkout-sessions", body: input },
+      {
+        method: "POST",
+        path: "/v1/checkout-sessions",
+        body: input,
+        account: options.account,
+      },
       checkoutSessionSchema,
     );
     // An API from before `splits` existed ignores the field and creates a
@@ -113,19 +132,35 @@ class CheckoutSessionsResource {
         `The API created session ${session.id} without its splits: it does not support \`splits\` yet. Cancel the session; a payment would not be split.`,
       );
     }
+    // Likewise from before `applicationFeeAmount`: paid, the connected account
+    // would keep the whole charge and the platform get no fee.
+    if (
+      input.applicationFeeAmount !== undefined &&
+      session.applicationFee === null
+    ) {
+      throw new Error(
+        `The API created session ${session.id} without its applicationFeeAmount: it does not support \`applicationFeeAmount\` yet. Cancel the session; a payment would not pay your fee.`,
+      );
+    }
     return session;
   }
 
-  /** One of your account's public-API sessions. */
-  get(id: string): Promise<CheckoutSession> {
+  /** One of the account's public-API sessions. */
+  get(
+    id: string,
+    options: CheckoutRequestOptions = {},
+  ): Promise<CheckoutSession> {
     return this.request(
-      { method: "GET", path: this.sessionPath(id) },
+      { method: "GET", path: this.sessionPath(id), account: options.account },
       checkoutSessionSchema,
     );
   }
 
   /** One page of sessions, newest first. */
-  list(input: CheckoutSessionListInput = {}): Promise<CheckoutSessionList> {
+  list(
+    input: CheckoutSessionListInput = {},
+    options: CheckoutRequestOptions = {},
+  ): Promise<CheckoutSessionList> {
     const query = new URLSearchParams();
     if (input.status !== undefined) query.set("status", input.status);
     if (input.page !== undefined) query.set("page", String(input.page));
@@ -137,6 +172,7 @@ class CheckoutSessionsResource {
       {
         method: "GET",
         path: `/v1/checkout-sessions${search ? `?${search}` : ""}`,
+        account: options.account,
       },
       checkoutSessionListSchema,
     );
@@ -146,9 +182,16 @@ class CheckoutSessionsResource {
    * Cancels an open session. A second cancel returns the already-canceled
    * session and changes nothing.
    */
-  cancel(id: string): Promise<CheckoutSession> {
+  cancel(
+    id: string,
+    options: CheckoutRequestOptions = {},
+  ): Promise<CheckoutSession> {
     return this.request(
-      { method: "POST", path: `${this.sessionPath(id)}/cancel` },
+      {
+        method: "POST",
+        path: `${this.sessionPath(id)}/cancel`,
+        account: options.account,
+      },
       checkoutSessionSchema,
     );
   }
@@ -165,6 +208,12 @@ class CheckoutSessionsResource {
       authorization: `Bearer ${this.config.apiKey}`,
       accept: "application/json",
     };
+    // Sent whenever given, even empty: the API refuses an id that is not one
+    // of your connected accounts, where leaving the header out would act on
+    // your own account instead.
+    if (options.account !== undefined) {
+      headers["unopago-account"] = options.account;
+    }
     const init: RequestInit = { method: options.method, headers };
     if (options.body !== undefined) {
       headers["content-type"] = "application/json";

@@ -62,6 +62,36 @@ only, in one payment. Every session carries its `splits` back (empty when it
 has none), each with the vendor's `externalId` and, once the session is `PAID`,
 its `amountVes`: the bolívares UnoPago pays that vendor.
 
+A platform acts for one of its connected accounts by passing the account's id
+as `account`, in the last argument of any call. The SDK sends it as the
+`UnoPago-Account` header, next to your own key:
+
+```ts
+const account = "cm3r42k8x0001ab12cd34ef56";
+
+const order = await checkout.checkoutSessions.create(
+  {
+    currency: "VES",
+    items: [{ description: "Combo 3", quantity: 1, amount: 480 }],
+    applicationFeeAmount: 40,
+  },
+  { account },
+);
+await checkout.checkoutSessions.get(order.id, { account });
+await checkout.checkoutSessions.list({ status: "PAID" }, { account });
+```
+
+Without `account`, a call acts on your own account. A session created as a
+connected account is that account's: read or cancel it with the same
+`account`.
+
+On a connected account's session, `applicationFeeAmount` is your fee as the
+platform, in the session's `currency`. The connected account pays it out of its
+part, and UnoPago pays it to you in your own payout. A session with a fee is
+paid by C2P or immediate debit only, in one payment. Every session carries its
+`applicationFee` back (`null` when it has none), with its `amountVes` once the
+session is `PAID`: the bolívares UnoPago pays you.
+
 `CheckoutClientOptions`:
 
 - `apiKey` (required): an API key from the console, under **Configuración →
@@ -219,7 +249,9 @@ app.post("/webhooks/unopago", express.raw({ type: "*/*" }), (req, res) => {
       // .vendor: set ({ id, externalId }) when it paid one of your vendors
       // instead; .totalSplits: what of your own payout's payments was theirs.
       // If you split orders, check .vendor before counting netAmount as
-      // yours.
+      // yours. .applicationFees: on your own payout as a platform, the fees
+      // your connected accounts' sales owed you ({ account, paymentId,
+      // amount }), part of netAmount.
       break;
     case "settlement_failed":
       // the payout could not be completed (the bank refused it, or UnoPago

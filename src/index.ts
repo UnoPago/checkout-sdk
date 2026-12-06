@@ -3,6 +3,7 @@ export {
   DEFAULT_CHECKOUT_API_BASE_URL,
   type CheckoutClientOptions,
   type CheckoutFetch,
+  type CheckoutRequestOptions,
 } from "./client";
 export { CheckoutApiError, type CheckoutApiIssue } from "./errors";
 export {
@@ -23,6 +24,7 @@ export {
   type CheckoutSessionItemInput,
   type CheckoutSessionList,
   type CheckoutSessionListInput,
+  type CheckoutSessionApplicationFee,
   type CheckoutSessionSplit,
   type CheckoutSessionStatus,
   type JsonValue,

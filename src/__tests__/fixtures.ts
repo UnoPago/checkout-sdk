@@ -42,6 +42,7 @@ export const checkoutSessionBaseFixture: CheckoutSessionBase = {
       amountVes: null,
     },
   ],
+  applicationFee: { amount: 1, amountVes: null },
   reference: "Order 10293",
   description: "October tuition",
   buyerName: "María Pérez",

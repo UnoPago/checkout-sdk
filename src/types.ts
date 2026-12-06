@@ -107,6 +107,18 @@ export type CheckoutSessionSplit = {
   amountVes: number | null;
 };
 
+/** A platform's fee on its connected account's session. */
+export type CheckoutSessionApplicationFee = {
+  /** The platform's fee, in the session's `currency`. */
+  amount: number;
+  /**
+   * The same fee in bolívares, at the rate of the payment that paid the
+   * session: what UnoPago pays the platform. `null` until the session is
+   * `PAID`.
+   */
+  amountVes: number | null;
+};
+
 /**
  * A session's own look in the checkout. Each field left out keeps what your
  * account set in its "Tema" settings.
@@ -225,6 +237,12 @@ export type CheckoutSessionBase = {
    * created with, in no particular order. Empty for a session without them.
    */
   splits: CheckoutSessionSplit[];
+  /**
+   * The fee a platform charges on its connected account's session: the
+   * `applicationFeeAmount` it was created with. `null` for a session without
+   * one.
+   */
+  applicationFee: CheckoutSessionApplicationFee | null;
   /** A reference shown to the buyer, when one was sent. */
   reference: string | null;
   /** A description shown to the buyer, when one was sent. */
@@ -278,6 +296,11 @@ export const checkoutSessionBaseSchema = z.object({
       }),
     )
     .default([]),
+  // Likewise from before `applicationFeeAmount`: read as no fee.
+  applicationFee: z
+    .object({ amount: z.number(), amountVes: z.number().nullable() })
+    .nullable()
+    .default(null),
   reference: z.string().nullable(),
   description: z.string().nullable(),
   buyerName: z.string().nullable(),
@@ -349,8 +372,8 @@ export type CheckoutSessionCreateInput = {
    * Your id for this session. Sending the same `externalId` again returns the
    * existing session instead of creating another; with different items (a
    * line's IVA `rate` included, and the IVA per rate), `automaticTax`,
-   * currency, iframe origins, `appearance` or `splits` it is refused with
-   * `409 CONFLICT`. How the IVA of a rate is split over its lines is not
+   * currency, iframe origins, `appearance`, `splits` or `applicationFeeAmount`
+   * it is refused with `409 CONFLICT`. How the IVA of a rate is split over its lines is not
    * compared. Once a payment has issued the session's order, its items and
    * IVA are no longer compared, since staff may have edited the order.
    */
@@ -408,6 +431,15 @@ export type CheckoutSessionCreateInput = {
    * payment; the buyer is shown nothing about them.
    */
   splits?: { vendor: string; amount: number }[];
+  /**
+   * Your fee as a platform on this order, in `currency`: at least `0.01`, at
+   * most 2 decimals. Only on a connected account's session, created with your
+   * key and `UnoPago-Account`; on any other it is refused with a 400. The
+   * connected account pays it out of its part, and UnoPago pays it to you in
+   * your own payout. A session with a fee is paid by C2P or immediate debit
+   * only, in one payment; the buyer is shown nothing about it.
+   */
+  applicationFeeAmount?: number;
   /**
    * Minutes until the session expires. An integer from 5 to 1,440; defaults to
    * 30.

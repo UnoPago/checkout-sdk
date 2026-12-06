@@ -143,10 +143,15 @@ export type CheckoutSessionCanceledEvent = z.infer<
  * as decimal strings; `paymentIds` are the payments it covers, the ids
  * `payment_received` carries.
  *
- * `totalSplits` is the part of those payments owed to vendors, so
- * `netAmount` is `totalAmount − totalFees − totalSplits`. A payout to one of
+ * `totalSplits` is the part of those payments owed to vendors and, on a
+ * connected account's payout, to its platform, so `netAmount` is
+ * `totalAmount − totalFees − totalSplits`. A payout to one of
  * your vendors carries `vendor` (`null` on your own): UnoPago does not notify
  * a vendor, these events are how you learn what became of its payout.
+ *
+ * A platform's own payout can carry the fees its connected accounts' sales
+ * owed it: `applicationFees`, each with the connected account and its payment,
+ * and `totalApplicationFees`, which `totalAmount` and `netAmount` include.
  */
 export const settlementWebhookPayloadSchema = z.object({
   id: z.string(),
@@ -164,6 +169,17 @@ export const settlementWebhookPayloadSchema = z.object({
     .default(null),
   paymentCount: z.number().int(),
   paymentIds: z.array(z.string()),
+  // An event from before platform fees carries neither: none.
+  applicationFees: z
+    .array(
+      z.object({
+        account: z.string(),
+        paymentId: z.string(),
+        amount: z.string(),
+      }),
+    )
+    .default([]),
+  totalApplicationFees: z.string().default("0"),
   processingBank: z.string(),
   bankReference: z.string().nullable(),
   bankAccount: z

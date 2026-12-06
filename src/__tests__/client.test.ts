@@ -127,6 +127,60 @@ describe("CheckoutClient", () => {
     expect(session.splits).toEqual([]);
   });
 
+  // An API deployed before `applicationFeeAmount`: the session has no fee.
+  test("a session the API sends without applicationFee is read as having none", async () => {
+    const { applicationFee: _fee, ...withoutFee } = checkoutSessionFixture;
+    const { fetch } = recordingFetch(() => jsonResponse(withoutFee));
+    const client = new CheckoutClient({ apiKey: "sk_test", fetch });
+
+    const session = await client.checkoutSessions.get(CHECKOUT_SESSION_ID);
+
+    expect(session.applicationFee).toBeNull();
+  });
+
+  test("create sends the platform's fee as given", async () => {
+    const { fetch, calls } = recordingFetch(() =>
+      jsonResponse(checkoutSessionFixture),
+    );
+    const client = new CheckoutClient({ apiKey: "sk_test", fetch });
+
+    const session = await client.checkoutSessions.create({
+      ...createInput,
+      applicationFeeAmount: 1,
+    });
+
+    expect(session.applicationFee).toEqual({ amount: 1, amountVes: null });
+    const body = singleCall(calls).init.body;
+    if (typeof body !== "string") {
+      throw new Error("expected the body to be a JSON string");
+    }
+    expect(JSON.parse(body)).toEqual({
+      ...createInput,
+      applicationFeeAmount: 1,
+    });
+  });
+
+  // An API deployed before `applicationFeeAmount` existed ignores the field:
+  // paid, that session would pay the platform nothing.
+  test("create refuses a session the API created without the fee sent", async () => {
+    const { applicationFee: _fee, ...withoutFee } = checkoutSessionFixture;
+    const { fetch } = recordingFetch(() => jsonResponse(withoutFee));
+    const client = new CheckoutClient({ apiKey: "sk_test", fetch });
+
+    await expect(
+      client.checkoutSessions.create({
+        ...createInput,
+        applicationFeeAmount: 1,
+      }),
+    ).rejects.toThrow(
+      `The API created session ${CHECKOUT_SESSION_ID} without its applicationFeeAmount`,
+    );
+    // Nothing to refuse when none was sent.
+    await expect(
+      client.checkoutSessions.create(createInput),
+    ).resolves.toMatchObject({ applicationFee: null });
+  });
+
   test("get sends the id in the path and no body", async () => {
     const { fetch, calls } = recordingFetch(() =>
       jsonResponse(checkoutSessionFixture),
@@ -195,6 +249,81 @@ describe("CheckoutClient", () => {
     expect(call.init.method).toBe("POST");
     expect(call.init.body).toBeUndefined();
     expect(header(call.init, "content-type")).toBeNull();
+  });
+
+  describe("as a connected account", () => {
+    const CONNECTED_ACCOUNT_ID = "cm3r42k8x0001ab12cd34ef56";
+
+    /** Each call, with the response its schema reads. */
+    const calls = [
+      {
+        name: "create",
+        response: checkoutSessionFixture,
+        run: (client: CheckoutClient, account?: string) =>
+          client.checkoutSessions.create(createInput, { account }),
+      },
+      {
+        name: "get",
+        response: checkoutSessionFixture,
+        run: (client: CheckoutClient, account?: string) =>
+          client.checkoutSessions.get(CHECKOUT_SESSION_ID, { account }),
+      },
+      {
+        name: "list",
+        response: checkoutSessionListFixture,
+        run: (client: CheckoutClient, account?: string) =>
+          client.checkoutSessions.list({ status: "PAID" }, { account }),
+      },
+      {
+        name: "cancel",
+        response: checkoutSessionFixture,
+        run: (client: CheckoutClient, account?: string) =>
+          client.checkoutSessions.cancel(CHECKOUT_SESSION_ID, { account }),
+      },
+    ];
+
+    test.each(calls)(
+      "$name sends account as UnoPago-Account, next to your key",
+      async ({ response, run }) => {
+        const { fetch, calls: sent } = recordingFetch(() =>
+          jsonResponse(response),
+        );
+        const client = new CheckoutClient({ apiKey: "sk_test", fetch });
+
+        await run(client, CONNECTED_ACCOUNT_ID);
+
+        const { init } = singleCall(sent);
+        expect(header(init, "UnoPago-Account")).toBe(CONNECTED_ACCOUNT_ID);
+        expect(header(init, "authorization")).toBe("Bearer sk_test");
+      },
+    );
+
+    test.each(calls)(
+      "$name without account sends no UnoPago-Account",
+      async ({ response, run }) => {
+        const { fetch, calls: sent } = recordingFetch(() =>
+          jsonResponse(response),
+        );
+        const client = new CheckoutClient({ apiKey: "sk_test", fetch });
+
+        await run(client);
+
+        expect(header(singleCall(sent).init, "UnoPago-Account")).toBeNull();
+      },
+    );
+
+    // Left out, the header would act on your own account; sent empty, the API
+    // refuses it as not one of yours.
+    test("an empty account is still sent, never dropped", async () => {
+      const { fetch, calls: sent } = recordingFetch(() =>
+        jsonResponse(checkoutSessionFixture),
+      );
+      const client = new CheckoutClient({ apiKey: "sk_test", fetch });
+
+      await client.checkoutSessions.create(createInput, { account: "" });
+
+      expect(header(singleCall(sent).init, "UnoPago-Account")).toBe("");
+    });
   });
 
   test("rejects a baseUrl that would send the key in clear", () => {
