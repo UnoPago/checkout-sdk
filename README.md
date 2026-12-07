@@ -231,6 +231,8 @@ app.post("/webhooks/unopago", express.raw({ type: "*/*" }), (req, res) => {
     return res.sendStatus(200);
   }
 
+  // event.livemode: false when the event comes from a test environment,
+  // where no real money moves. true when a delivery does not carry it.
   switch (event.eventType) {
     case "checkout_session_partially_paid":
       // a part was paid; the rest is still owed: event.data.checkoutSession

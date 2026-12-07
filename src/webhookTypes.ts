@@ -38,7 +38,10 @@ export type CheckoutSessionWebhookPayload = CheckoutSessionBase & {
    * paid session, `null` until it is paid in full.
    */
   paymentId: string | null;
-  /** Reserved, for telling a test sale from a real one. Always `false` today. */
+  /**
+   * `true` when the session belongs to a test environment, where no real
+   * money moves. Its events carry `livemode: false`.
+   */
   test: boolean;
 };
 
@@ -62,6 +65,12 @@ const checkoutSessionWebhookDataSchema = z.object({
 const connectedAccountSchema = z.string().optional();
 
 /**
+ * `false` when the event comes from a test environment, where no real money
+ * moves. Deliveries from before the field existed are all live.
+ */
+const livemodeSchema = z.boolean().default(true);
+
+/**
  * The envelope every UnoPago webhook shares. `createdAt` is ISO 8601. The
  * typed events below narrow `eventType` and `data`.
  */
@@ -69,6 +78,7 @@ export const checkoutWebhookEnvelopeSchema = z.object({
   id: z.string(),
   eventType: z.string(),
   account: connectedAccountSchema,
+  livemode: livemodeSchema,
   createdAt: z.iso.datetime(),
   data: z.unknown(),
 });
@@ -82,6 +92,7 @@ export const checkoutSessionPaidEventSchema = z.object({
   id: z.string(),
   eventType: z.literal("checkout_session_paid"),
   account: connectedAccountSchema,
+  livemode: livemodeSchema,
   createdAt: z.iso.datetime(),
   data: checkoutSessionWebhookDataSchema,
 });
@@ -100,6 +111,7 @@ export const checkoutSessionPartiallyPaidEventSchema = z.object({
   id: z.string(),
   eventType: z.literal("checkout_session_partially_paid"),
   account: connectedAccountSchema,
+  livemode: livemodeSchema,
   createdAt: z.iso.datetime(),
   data: checkoutSessionWebhookDataSchema,
 });
@@ -117,6 +129,7 @@ export const checkoutSessionExpiredEventSchema = z.object({
   id: z.string(),
   eventType: z.literal("checkout_session_expired"),
   account: connectedAccountSchema,
+  livemode: livemodeSchema,
   createdAt: z.iso.datetime(),
   data: checkoutSessionWebhookDataSchema,
 });
@@ -130,6 +143,7 @@ export const checkoutSessionCanceledEventSchema = z.object({
   id: z.string(),
   eventType: z.literal("checkout_session_canceled"),
   account: connectedAccountSchema,
+  livemode: livemodeSchema,
   createdAt: z.iso.datetime(),
   data: checkoutSessionWebhookDataSchema,
 });
@@ -201,6 +215,7 @@ export const settlementCompletedEventSchema = z.object({
   id: z.string(),
   eventType: z.literal("settlement_completed"),
   account: connectedAccountSchema,
+  livemode: livemodeSchema,
   createdAt: z.iso.datetime(),
   data: settlementWebhookDataSchema,
 });
@@ -217,6 +232,7 @@ export const settlementFailedEventSchema = z.object({
   id: z.string(),
   eventType: z.literal("settlement_failed"),
   account: connectedAccountSchema,
+  livemode: livemodeSchema,
   createdAt: z.iso.datetime(),
   data: settlementWebhookDataSchema,
 });
@@ -232,6 +248,7 @@ export const settlementCanceledEventSchema = z.object({
   id: z.string(),
   eventType: z.literal("settlement_canceled"),
   account: connectedAccountSchema,
+  livemode: livemodeSchema,
   createdAt: z.iso.datetime(),
   data: settlementWebhookDataSchema,
 });

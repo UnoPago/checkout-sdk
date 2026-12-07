@@ -92,6 +92,26 @@ describe("verifyCheckoutWebhookSignature", () => {
     }
   });
 
+  test("reads livemode, and takes a delivery without it as live", () => {
+    const parse = (payload: string) =>
+      verifyCheckoutWebhookSignature({
+        payload,
+        header: sign(payload),
+        secret: SECRET,
+      });
+    const body = (livemode?: boolean) =>
+      JSON.stringify({
+        ...checkoutWebhookEventFixture("checkout_session_paid", {
+          checkoutSession: checkoutSessionWebhookPayloadFixture,
+        }),
+        ...(livemode === undefined ? {} : { livemode }),
+      });
+
+    expect(parse(body(false)).livemode).toBe(false);
+    expect(parse(body(true)).livemode).toBe(true);
+    expect(parse(body()).livemode).toBe(true);
+  });
+
   test("leaves account undefined on an account's own event", () => {
     const payload = eventBody("checkout_session_paid");
 
