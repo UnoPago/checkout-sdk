@@ -209,16 +209,33 @@ export type CheckoutSessionBase = {
   /** The session's currency. */
   currency: CheckoutCurrency;
   /**
-   * What the buyer pays in bolívares: `amount` times `exchangeRate`. While the
-   * session is `open` it follows today's BCV rate, so read it again rather
-   * than keeping the value from create. Once a payment claims the session it
-   * is what that payment charges; once it closes it stays at the rate of the
-   * day it closed. Equal to `amount` for `VES`.
+   * @deprecated Will be removed. While the session is `OPEN`, compute it
+   * instead: `amountRemaining` times `exchangeRate`, rounded to 2 decimals
+   * (`amountRemaining` itself for `VES`); on a partly paid session the result
+   * can differ by cents from what the checkout charges. What each payment
+   * charged is on the payment: see `paymentIds`.
+   *
+   * What the buyer pays in bolívares: `amount` times the rate it was quoted
+   * at, which `exchangeRate` shows only while the session is `OPEN` or
+   * `PROCESSING`. While the session is `OPEN` it follows today's BCV rate, so
+   * read it again rather than keeping the value from create. Once a payment
+   * claims the session it is what that payment charges; once it closes it
+   * stays at the rate of the day it closed. Equal to `amount` for `VES`.
    */
   amountVes: number;
-  /** Bolívares per unit of `currency`. `null` for `VES`. */
+  /**
+   * Bolívares per unit of `currency`: the rate the session is being charged
+   * at. While it is `OPEN`, the rate a payment made now is charged at; while
+   * it is `PROCESSING`, the rate of the charge in flight. `null` for `VES`,
+   * and `null` once the session is final (`PAID`, `EXPIRED`, `CANCELED`,
+   * `FAILED`): a session paid in parts has no single rate. Read a payment's
+   * rate on the payment: see `paymentIds`.
+   */
   exchangeRate: number | null;
-  /** The BCV rate's date, ISO 8601. `null` for `VES`. */
+  /**
+   * The BCV rate's date, ISO 8601. `null` for `VES`, and `null` once the
+   * session is final, as `exchangeRate`.
+   */
   exchangeRateDate: string | null;
   /**
    * What the session has been paid so far, in `currency`, on `amount` (fees
@@ -232,6 +249,13 @@ export type CheckoutSessionBase = {
    * `status` to know whether it can still be paid.
    */
   amountRemaining: number;
+  /**
+   * The payments applied to the session's order, oldest first, the ids
+   * `payment_received` carries: one per part of a session paid in parts, and
+   * a payment recorded into its order outside the checkout too. Empty until a
+   * first payment.
+   */
+  paymentIds: string[];
   /**
    * The parts of the order owed to vendors: the `splits` the session was
    * created with, in no particular order. Empty for a session without them.
@@ -284,6 +308,9 @@ export const checkoutSessionBaseSchema = z.object({
   exchangeRateDate: z.iso.datetime().nullable(),
   amountPaid: z.number(),
   amountRemaining: z.number(),
+  // An API from before `paymentIds` was on the session does not send it: read
+  // as none, so this version works against both.
+  paymentIds: z.array(z.string()).default([]),
   // An API or a webhook from before `splits` existed does not send it: read
   // as none, so this version works against both.
   splits: z

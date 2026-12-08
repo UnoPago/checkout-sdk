@@ -34,6 +34,7 @@ export const checkoutSessionBaseFixture: CheckoutSessionBase = {
   exchangeRateDate: "2026-11-01T00:00:00.000Z",
   amountPaid: 0,
   amountRemaining: 29,
+  paymentIds: [],
   splits: [
     {
       vendor: "cm9x2k4q80001s6v1h3d7e2ab",
@@ -70,7 +71,6 @@ export const checkoutSessionWebhookPayloadFixture: CheckoutSessionWebhookPayload
     ...checkoutSessionBaseFixture,
     provider: "API",
     invoiceId: null,
-    paymentIds: [],
     paymentId: null,
     test: false,
   };

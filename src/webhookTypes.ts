@@ -27,13 +27,6 @@ export type CheckoutSessionWebhookPayload = CheckoutSessionBase & {
    */
   invoiceId: string | null;
   /**
-   * The payments applied to its invoice, oldest first, the ids
-   * `payment_received` carries: one per part of a session paid in parts, and
-   * a payment recorded into its invoice outside the checkout too. Empty until
-   * a first payment.
-   */
-  paymentIds: string[];
-  /**
    * @deprecated Will be removed: use `paymentIds`. The payment that closed a
    * paid session, `null` until it is paid in full.
    */
@@ -49,6 +42,7 @@ export const checkoutSessionWebhookPayloadSchema =
   checkoutSessionBaseSchema.extend({
     provider: checkoutSessionProviderSchema,
     invoiceId: z.string().nullable(),
+    // Every webhook has carried it, so no default as on the REST session.
     paymentIds: z.array(z.string()),
     paymentId: z.string().nullable(),
     test: z.boolean(),

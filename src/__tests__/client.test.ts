@@ -138,6 +138,18 @@ describe("CheckoutClient", () => {
     expect(session.applicationFee).toBeNull();
   });
 
+  // An API deployed before `paymentIds` on the session: it has none.
+  test("a session the API sends without paymentIds is read as having none", async () => {
+    const { paymentIds: _paymentIds, ...withoutPaymentIds } =
+      checkoutSessionFixture;
+    const { fetch } = recordingFetch(() => jsonResponse(withoutPaymentIds));
+    const client = new CheckoutClient({ apiKey: "sk_test", fetch });
+
+    const session = await client.checkoutSessions.get(CHECKOUT_SESSION_ID);
+
+    expect(session.paymentIds).toEqual([]);
+  });
+
   test("create sends the platform's fee as given", async () => {
     const { fetch, calls } = recordingFetch(() =>
       jsonResponse(checkoutSessionFixture),
