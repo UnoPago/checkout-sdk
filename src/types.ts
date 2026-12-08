@@ -77,7 +77,7 @@ export const checkoutSessionItemSchema = z.object({
   /** The catalogue product the line was created from, if any. */
   productId: z.string().nullable(),
   description: z.string(),
-  quantity: z.number().int(),
+  quantity: z.number().positive(),
   /** The net unit price, in `currency`. */
   amount: z.number(),
   /** Whether the line is exempt from IVA. */
