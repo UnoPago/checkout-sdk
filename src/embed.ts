@@ -29,6 +29,10 @@ function toCheckoutEmbedMessage(data: unknown): CheckoutEmbedMessage | null {
       return { source: CHECKOUT_EMBED_MESSAGE_SOURCE, type: "ready" };
     case "success":
       return { source: CHECKOUT_EMBED_MESSAGE_SOURCE, type: "success" };
+    case "expired":
+      return { source: CHECKOUT_EMBED_MESSAGE_SOURCE, type: "expired" };
+    case "canceled":
+      return { source: CHECKOUT_EMBED_MESSAGE_SOURCE, type: "canceled" };
     case "resize":
       if (
         !("height" in data) ||
@@ -103,6 +107,12 @@ export function mountCheckoutEmbed(
         return;
       case "success":
         options.onSuccess?.();
+        return;
+      case "expired":
+        options.onExpired?.();
+        return;
+      case "canceled":
+        options.onCanceled?.();
         return;
     }
   };

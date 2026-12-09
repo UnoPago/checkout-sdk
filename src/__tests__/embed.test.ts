@@ -94,6 +94,84 @@ describe("mountCheckoutEmbed", () => {
     expect(onSuccess).toHaveBeenCalledTimes(1);
   });
 
+  test("dispatches expired and canceled to their own callbacks", () => {
+    const onSuccess = vi.fn();
+    const onExpired = vi.fn();
+    const onCanceled = vi.fn();
+    const embed = mountCheckoutEmbed(getContainer(), {
+      iframeUrl: IFRAME_URL,
+      onSuccess,
+      onExpired,
+      onCanceled,
+    });
+    const frame = embed.iframe;
+
+    dispatchFrom(frame, {
+      source: CHECKOUT_EMBED_MESSAGE_SOURCE,
+      type: "expired",
+    });
+    expect(onExpired).toHaveBeenCalledTimes(1);
+    expect(onCanceled).not.toHaveBeenCalled();
+
+    dispatchFrom(frame, {
+      source: CHECKOUT_EMBED_MESSAGE_SOURCE,
+      type: "canceled",
+    });
+    expect(onCanceled).toHaveBeenCalledTimes(1);
+    expect(onExpired).toHaveBeenCalledTimes(1);
+    expect(onSuccess).not.toHaveBeenCalled();
+  });
+
+  test("expired and canceled are no-ops without their callbacks", () => {
+    const onReady = vi.fn();
+    const onSuccess = vi.fn();
+    const embed = mountCheckoutEmbed(getContainer(), {
+      iframeUrl: IFRAME_URL,
+      onReady,
+      onSuccess,
+    });
+    const frame = embed.iframe;
+
+    dispatchFrom(frame, {
+      source: CHECKOUT_EMBED_MESSAGE_SOURCE,
+      type: "expired",
+    });
+    dispatchFrom(frame, {
+      source: CHECKOUT_EMBED_MESSAGE_SOURCE,
+      type: "canceled",
+    });
+
+    expect(onReady).not.toHaveBeenCalled();
+    expect(onSuccess).not.toHaveBeenCalled();
+    expect(frame.style.height).toBe("");
+  });
+
+  test("ignores expired and canceled from the wrong origin or window", () => {
+    const onExpired = vi.fn();
+    const onCanceled = vi.fn();
+    const embed = mountCheckoutEmbed(getContainer(), {
+      iframeUrl: IFRAME_URL,
+      onExpired,
+      onCanceled,
+    });
+
+    for (const type of ["expired", "canceled"]) {
+      dispatchFrom(
+        embed.iframe,
+        { source: CHECKOUT_EMBED_MESSAGE_SOURCE, type },
+        { origin: "https://evil.example" },
+      );
+      dispatchFrom(
+        embed.iframe,
+        { source: CHECKOUT_EMBED_MESSAGE_SOURCE, type },
+        { source: window },
+      );
+    }
+
+    expect(onExpired).not.toHaveBeenCalled();
+    expect(onCanceled).not.toHaveBeenCalled();
+  });
+
   test("ignores a message from the wrong origin", () => {
     const onReady = vi.fn();
     const embed = mountCheckoutEmbed(getContainer(), {
@@ -129,25 +207,39 @@ describe("mountCheckoutEmbed", () => {
   test("ignores a payload without the checkout source or a known type", () => {
     const onReady = vi.fn();
     const onResize = vi.fn();
+    const onSuccess = vi.fn();
+    const onExpired = vi.fn();
+    const onCanceled = vi.fn();
     const embed = mountCheckoutEmbed(getContainer(), {
       iframeUrl: IFRAME_URL,
       onReady,
       onResize,
+      onSuccess,
+      onExpired,
+      onCanceled,
     });
     const frame = embed.iframe;
 
     dispatchFrom(frame, { type: "ready" });
     dispatchFrom(frame, { source: "other", type: "ready" });
+    dispatchFrom(frame, { source: "other", type: "expired" });
     dispatchFrom(frame, { source: CHECKOUT_EMBED_MESSAGE_SOURCE });
     dispatchFrom(frame, {
       source: CHECKOUT_EMBED_MESSAGE_SOURCE,
       type: "processing",
+    });
+    dispatchFrom(frame, {
+      source: CHECKOUT_EMBED_MESSAGE_SOURCE,
+      type: "failed",
     });
     dispatchFrom(frame, null);
     dispatchFrom(frame, "ready");
 
     expect(onReady).not.toHaveBeenCalled();
     expect(onResize).not.toHaveBeenCalled();
+    expect(onSuccess).not.toHaveBeenCalled();
+    expect(onExpired).not.toHaveBeenCalled();
+    expect(onCanceled).not.toHaveBeenCalled();
     expect(frame.style.height).toBe("");
   });
 

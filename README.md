@@ -149,6 +149,10 @@ const embed = mountCheckoutEmbed(container, {
   onSuccess: () => {
     // UX only — confirm server-side via the paid webhook or GET before fulfilling
   },
+  onExpired: () => {
+    // the session can no longer be paid: close the modal or create a new one
+  },
+  onCanceled: () => {},
 });
 
 // later
@@ -172,6 +176,14 @@ The signed `iframeUrl` lives only in the helper's closure and in the iframe's
 `src`. It is not removed from `src` — the checkout app has no database and
 needs the signed payload there — so keep session TTLs short and don't log the
 URL. `success` is a UI signal, never proof of payment.
+
+`onExpired` and `onCanceled` tell the page that the session it shows is
+`EXPIRED` or `CANCELED`, including when the iframe opens on a session that
+already was. The checkout calls them when it reads the session and finds it
+closed — when it loads, when the buyer returns to the tab, or when they try to
+pay — not at the instant the status changes, so they can arrive late. Use them
+to close a modal or offer a retry; on your server, rely on the
+`checkout_session_expired` and `checkout_session_canceled` webhooks.
 
 ## Appearance
 

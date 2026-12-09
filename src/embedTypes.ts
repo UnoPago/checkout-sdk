@@ -8,6 +8,12 @@ export const CHECKOUT_EMBED_MESSAGE_SOURCE = "unopago-checkout";
  * - `resize`: the content's height changed, in pixels.
  * - `success`: the session became `PAID`. A user-interface signal only —
  *   confirm it server-side before fulfilling.
+ * - `expired`: the session is `EXPIRED` and can no longer be paid.
+ * - `canceled`: the session is `CANCELED` and can no longer be paid.
+ *
+ * `expired` and `canceled` are sent when the checkout reads the session and
+ * finds it closed — on load, or later — so they can arrive some time after
+ * the status changed.
  */
 export type CheckoutEmbedMessage =
   | { source: typeof CHECKOUT_EMBED_MESSAGE_SOURCE; type: "ready" }
@@ -16,7 +22,9 @@ export type CheckoutEmbedMessage =
       type: "resize";
       height: number;
     }
-  | { source: typeof CHECKOUT_EMBED_MESSAGE_SOURCE; type: "success" };
+  | { source: typeof CHECKOUT_EMBED_MESSAGE_SOURCE; type: "success" }
+  | { source: typeof CHECKOUT_EMBED_MESSAGE_SOURCE; type: "expired" }
+  | { source: typeof CHECKOUT_EMBED_MESSAGE_SOURCE; type: "canceled" };
 
 export type CheckoutEmbedMountOptions = {
   /**
@@ -40,6 +48,22 @@ export type CheckoutEmbedMountOptions = {
    * `checkoutSessions.get()` before fulfilling.
    */
   onSuccess?: () => void;
+  /**
+   * The session is `EXPIRED` and can no longer be paid: close your modal or
+   * create a new session. Called when the checkout reads the session and finds
+   * it expired — also when the iframe opens on one that already was — so it
+   * can arrive some time after `expiresAt`. A UX signal: on your server, rely
+   * on the `checkout_session_expired` webhook.
+   */
+  onExpired?: () => void;
+  /**
+   * The session is `CANCELED` and can no longer be paid. Called when the
+   * checkout reads the session and finds it canceled — also when the iframe
+   * opens on one that already was — so it can arrive some time after the
+   * cancellation. A UX signal: on your server, rely on the
+   * `checkout_session_canceled` webhook.
+   */
+  onCanceled?: () => void;
 };
 
 export type CheckoutEmbedHandle = {
