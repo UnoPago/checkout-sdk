@@ -150,6 +150,30 @@ describe("CheckoutClient", () => {
     expect(session.paymentIds).toEqual([]);
   });
 
+  // An API deployed before the order's discounts, fees and payments.
+  test("a session the API sends without discounts, fees or payments is read as having none", async () => {
+    const {
+      discounts: _discounts,
+      fees: _fees,
+      payments: _payments,
+      ...withoutLists
+    } = checkoutSessionFixture;
+    const items = withoutLists.items.map(
+      ({ discount: _discount, ...item }) => item,
+    );
+    const { fetch } = recordingFetch(() =>
+      jsonResponse({ ...withoutLists, items }),
+    );
+    const client = new CheckoutClient({ apiKey: "sk_test", fetch });
+
+    const session = await client.checkoutSessions.get(CHECKOUT_SESSION_ID);
+
+    expect(session.discounts).toEqual([]);
+    expect(session.fees).toEqual([]);
+    expect(session.payments).toEqual([]);
+    expect(session.items[0]?.discount).toBe(0);
+  });
+
   test("create sends the platform's fee as given", async () => {
     const { fetch, calls } = recordingFetch(() =>
       jsonResponse(checkoutSessionFixture),

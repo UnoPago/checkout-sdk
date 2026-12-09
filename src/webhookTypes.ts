@@ -27,7 +27,7 @@ export type CheckoutSessionWebhookPayload = CheckoutSessionBase & {
    */
   invoiceId: string | null;
   /**
-   * @deprecated Will be removed: use `paymentIds`. The payment that closed a
+   * @deprecated Will be removed: use `payments`. The payment that closed a
    * paid session, `null` until it is paid in full.
    */
   paymentId: string | null;

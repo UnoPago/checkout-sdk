@@ -236,10 +236,10 @@ app.post("/webhooks/unopago", express.raw({ type: "*/*" }), (req, res) => {
   switch (event.eventType) {
     case "checkout_session_partially_paid":
       // a part was paid; the rest is still owed: event.data.checkoutSession
-      // .amountPaid, .amountRemaining (in its currency), .paymentIds
+      // .total, .balance (in its currency), .payments
       break;
     case "checkout_session_paid":
-      // event.data.checkoutSession.externalId, .invoiceId, .paymentIds, ...
+      // event.data.checkoutSession.externalId, .invoiceId, .payments, ...
       // event.account: the connected account it happened in, when a
       // platform's "Cuentas conectadas" endpoint receives it; else undefined.
       break;
@@ -286,13 +286,15 @@ Fulfil on the event type, never on which fields are set:
 parts: each checkout payment that leaves part to pay sends
 `checkout_session_partially_paid`, and the payment that closes the session
 sends `checkout_session_paid`. A payment you record into its invoice from the
-panel sends no checkout event of its own, but it counts in `amountPaid` and
-`paymentIds`, and if it closes the invoice the session turns `PAID`. All four events carry the full session in the same
-shape: your `externalId`, `amountPaid` and `amountRemaining` (in the session's
-currency), and `paymentIds`, every payment applied to it, oldest first. A
-canceled session that was paid in part keeps its `amountPaid` and
-`paymentIds`: that money stays as your customer's credit. `paymentId` is deprecated and will be
-removed: use `paymentIds`. The session is read when the event is sent, so
+panel sends no checkout event of its own, but it is in `payments` and lowers
+`balance`, and if it closes the invoice the session turns `PAID`. All four
+events carry the full session in the same shape: your `externalId`, `total`
+and `balance` (in the session's currency), and `payments`, every payment
+applied to it, oldest first. A canceled session that was paid in part keeps
+its `payments`: that money stays as your customer's credit. `paymentId`,
+`paymentIds`, `amountPaid`, `amountRemaining`, `amount`, `ivaRate`,
+`ivaAmount`, `ivaBreakdown` and `amountVes` are deprecated (`@deprecated` in
+the types) and will be removed: each one's note says what to read instead. The session is read when the event is sent, so
 re-read it before acting if ordering matters; webhooks are notifications, not
 state.
 
