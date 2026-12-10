@@ -23,7 +23,7 @@ export type CheckoutFetch = (
 ) => Promise<Response>;
 
 export type CheckoutClientOptions = {
-  /** An API key from the console, under **Configuración → Claves API**. */
+  /** An API key from the console, under **Configuración → Llaves de API**. */
   apiKey: string;
   /** Defaults to {@link DEFAULT_CHECKOUT_API_BASE_URL}. */
   baseUrl?: string;

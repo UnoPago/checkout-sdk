@@ -95,7 +95,7 @@ session is `PAID`: the bolívares UnoPago pays you.
 `CheckoutClientOptions`:
 
 - `apiKey` (required): an API key from the console, under **Configuración →
-  Claves API**.
+  Llaves de API**.
 - `baseUrl`: defaults to `https://api.unopago.com`; override it for staging or
   local development.
 - `fetch`: defaults to the global `fetch`; inject one for tests or a custom

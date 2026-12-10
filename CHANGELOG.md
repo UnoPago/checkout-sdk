@@ -1,5 +1,15 @@
 # @unopago/checkout-sdk
 
+## 1.2.0
+
+### Minor Changes
+
+- Add `onExpired` and `onCanceled` to `mountCheckoutEmbed`, and the `expired` and `canceled` messages to `CheckoutEmbedMessage`: the checkout iframe now tells your page when the session it shows expired or was canceled, so you can close a modal or offer a retry. They are UI signals sent when the checkout next reads the session; keep relying on the `checkout_session_expired` and `checkout_session_canceled` webhooks on your server.
+- Add `paymentIds` to checkout sessions: the payments applied to the session, oldest first, as the webhooks already carry them. A session's `amountVes` is deprecated and will be removed: while the session is `OPEN`, compute it as `amountRemaining` times `exchangeRate`. `exchangeRate` and `exchangeRateDate` are now the rate the session is being charged at: set while it is `OPEN` or `PROCESSING`, and `null` once it is final (`PAID`, `EXPIRED`, `CANCELED`, `FAILED`).
+- Checkout sessions accept and return fractional line quantities.
+- Add `total`, `balance`, `discounts`, `fees`, `payments` and `items[].discount` to checkout sessions and their webhooks, the order as an invoice shows it. Each payment carries the rate it was applied to the order at (`exchangeRate`, `exchangeRateDate`). Deprecate `amount`, `ivaRate`, `ivaAmount`, `ivaBreakdown`, `amountPaid`, `amountRemaining` and `paymentIds`: they keep their values until they are removed in a later major version.
+- Add `livemode` to every webhook event: `false` when the event comes from a test environment, `true` otherwise. Deliveries without the field parse as `true`.
+
 ## 1.1.0
 
 ### Minor Changes
