@@ -101,6 +101,19 @@ export type CheckoutItemTaxInput = {
   amount?: number;
 };
 
+/**
+ * The unit a line's `quantity` is in, when its product has one — `null` for
+ * a product with no unit set, and absent on an API from before this field
+ * existed.
+ */
+export const checkoutSessionItemUnitSchema = z
+  .object({
+    name: z.string(),
+    category: z.enum(["COUNT", "WEIGHT", "VOLUME", "LENGTH"]),
+    fiscalCode: z.string().nullable(),
+  })
+  .nullable();
+
 /** One line as the session froze it. */
 export const checkoutSessionItemSchema = z.object({
   /** The catalogue product the line was created from, if any. */
@@ -122,6 +135,7 @@ export const checkoutSessionItemSchema = z.object({
    * Always empty when UnoPago computes it.
    */
   taxes: z.array(checkoutItemTaxSchema),
+  unit: checkoutSessionItemUnitSchema.optional(),
 });
 
 export type CheckoutSessionItem = z.infer<typeof checkoutSessionItemSchema>;
