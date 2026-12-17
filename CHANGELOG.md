@@ -1,5 +1,11 @@
 # @unopago/checkout-sdk
 
+## 1.3.0
+
+### Minor Changes
+
+- Add `unit` to checkout session items, when the line's product is sold in one.
+
 ## 1.2.0
 
 ### Minor Changes
